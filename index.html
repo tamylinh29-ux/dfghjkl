@@ -1,0 +1,37 @@
+<!doctype html><html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>AI điều khiển máy</title>
+<style>
+:root{--bg:#120b2e;--panel:#1d1245;--line:#4b2fa8;--text:#eeeaff;--hot:#ff2bd6;--cool:#23e5ff;color-scheme:dark}
+*{box-sizing:border-box}body{margin:0;height:100vh;display:grid;grid-template-columns:220px 1fr;background:var(--bg);color:var(--text);font:15px/1.5 "Segoe UI",sans-serif}
+aside{border-right:2px solid var(--line);padding:10px;overflow:auto}main{display:flex;flex-direction:column;min-height:0;padding:10px;gap:8px}
+input,textarea,button{font:inherit;color:var(--text);background:var(--panel);border:1px solid var(--line);padding:8px}
+button{cursor:pointer;border-color:var(--cool);clip-path:polygon(8px 0,100% 0,100% calc(100% - 8px),calc(100% - 8px) 100%,0 100%,0 8px)}
+#send{background:var(--hot);color:#120b2e;font-weight:700}aside button{width:100%;text-align:left;margin-bottom:6px}
+.row{display:flex;gap:6px;flex-wrap:wrap}.row input{flex:1;min-width:140px}#log{flex:1;overflow:auto}
+.m{white-space:pre-wrap;padding:8px 12px;margin:6px 0;border-left:4px solid var(--cool);background:var(--panel)}.anh{border-color:var(--hot)}textarea{flex:1}
+@media(max-width:600px){body{grid-template-columns:110px 1fr}}
+</style></head><body>
+<aside><button id="new">Trò chuyện mới</button><div id="list"></div></aside>
+<main>
+<div class="row"><input id="key" type="password" placeholder="Dán API key"><input id="base" placeholder="Địa chỉ API (để trống nếu key phổ biến)"></div>
+<div class="row"><input id="model" list="models" placeholder="Tên model (đọc được ảnh)"><datalist id="models"></datalist><button id="get">Tải danh sách model</button></div>
+<div class="row"><input id="code" placeholder="Mã ghép nối 6 số trên máy tính bảng"><button id="tab">Kết nối máy tính bảng</button></div>
+<div id="log">Dán key, chọn model rồi giao việc cho em.</div>
+<div class="row"><textarea id="text" rows="2" placeholder="Anh muốn em làm gì?"></textarea><button id="send">Giao việc</button><button id="stop">Dừng</button></div>
+</main>
+<script>
+const $=i=>document.getElementById(i);let id="",last="";
+const cfg=()=>({key:$("key").value.trim(),base:$("base").value.trim(),model:$("model").value.trim()});
+async function api(path,body){const r=await fetch(path,{method:body?"POST":"GET",headers:{"X-Token":"__TOKEN__"},body:body&&JSON.stringify(body)});const d=await r.json();if(!r.ok)throw Error(d.error||"Hãy tải lại trang");return d}
+function el(tag,cls,text){const e=document.createElement(tag);e.className=cls;e.textContent=text;return e}
+async function refresh(){
+ const chats=await api("/chats");$("list").replaceChildren(...chats.map(c=>{const b=el("button","",c.title);b.onclick=()=>{id=c.id;last="";refresh()};return b}));
+ if(!id)return;const c=await api("/chat/"+id),now=id+c.messages.length;
+ if(now!==last){last=now;$("log").replaceChildren(...c.messages.map(m=>el("div","m "+m.who,m.text)));$("log").scrollTop=1e9}}
+$("new").onclick=()=>{id="";last="";$("log").textContent="Giao việc mới cho em."};
+$("send").onclick=async()=>{try{const d=await api("/send",{...cfg(),id,text:$("text").value.trim()});id=d.id;$("text").value="";refresh()}catch(e){alert(e.message)}};
+$("tab").onclick=async()=>{try{const d=await api("/tablet",{code:$("code").value.trim()});$("code").value="";alert(d.message)}catch(e){alert(e.message)}};
+$("stop").onclick=()=>api("/stop",{});
+$("get").onclick=async()=>{try{const l=await api("/models",cfg());$("models").replaceChildren(...l.map(m=>{const o=document.createElement("option");o.value=m;return o}));alert("Có "+l.length+" model. Bấm đúp vào ô Tên model để chọn.")}catch(e){alert(e.message)}};
+api("/cfg").then(c=>{for(const k of ["key","base","model"])$(k).value=c[k]||""}).catch(()=>{});
+refresh();setInterval(()=>refresh().catch(()=>{}),1500);
+</script></body></html>
