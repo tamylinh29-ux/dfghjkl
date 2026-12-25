@@ -1,0 +1,50 @@
+name: Dong goi
+on:
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  build:
+    strategy:
+      matrix:
+        include:
+          - { os: macos-latest, name: macOS-AppleSilicon }
+          - { os: ubuntu-22.04, name: Linux-Ubuntu }
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install -r requirements.txt pyinstaller==6.11.1
+      - run: pyinstaller --onefile --name AI_DieuKhien_${{ matrix.name }} --add-data "index.html:." app.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.name }}
+          path: dist/*
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install -r requirements.txt pyinstaller==6.11.1
+      - run: pyinstaller --onedir --windowed --name AI_DieuKhien --add-data "index.html:." app.py
+      - run: choco install innosetup --version=6.3.3 -y --allow-downgrade
+      - run: '& "C:\Program Files (x86)\Inno Setup 6\ISCC.exe" setup.iss'
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Windows
+          path: Output/*.exe
+  release:
+    needs: [build, windows]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: out
+          merge-multiple: true
+      - run: gh release create "v${{ github.run_number }}" out/* --repo "$GITHUB_REPOSITORY" --title "Ban v${{ github.run_number }}"
+        env:
+          GH_TOKEN: ${{ github.token }}
